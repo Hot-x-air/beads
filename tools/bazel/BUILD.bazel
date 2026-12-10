@@ -274,6 +274,7 @@ release_cross_build(
         "//internal/storage/privfile:privfile",
         "//internal/storage/rowid:rowid",
         "//internal/storage/schema:schema",
+        "//internal/storage/searchcountsequiv:searchcountsequiv",
         "//internal/storage/sqlbuild:sqlbuild",
         "//internal/storage/sqlclass:sqlclass",
         "//internal/storage/sqlcount:sqlcount",
