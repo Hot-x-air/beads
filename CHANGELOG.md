@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependent count and every `--parent` filter read the whole dependency table
   for each id. They now seek the index of each target column. The answers are
   the same.
+- **Creating an issue no longer scans the issue tables.** The check that an id
+  is free reads the four tables by primary key again.
 
 ## [1.4.2] - 2026-12-21
 

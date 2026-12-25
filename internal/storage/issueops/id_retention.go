@@ -40,10 +40,15 @@ type RetiredID struct {
 // two row tables and the two tombstone tables. One statement is one snapshot
 // on every backend and at every isolation level — under READ COMMITTED two
 // separate reads could see a sweep land between them and answer "neither".
-const idOccupancySQL = `SELECT 'issues' AS src, closed_at FROM issues WHERE id = ?
+//
+// The UNION sits in a derived table because Dolt drops the primary-key lookups
+// of a top-level UNION ALL and scans all four tables (300 ms against 3 ms).
+const idOccupancySQL = `SELECT src, closed_at FROM (
+SELECT 'issues' AS src, closed_at FROM issues WHERE id = ?
 UNION ALL SELECT 'wisps', closed_at FROM wisps WHERE id = ?
 UNION ALL SELECT 'id_tombstones', closed_at FROM id_tombstones WHERE id = ?
-UNION ALL SELECT 'wisp_id_tombstones', closed_at FROM wisp_id_tombstones WHERE id = ?`
+UNION ALL SELECT 'wisp_id_tombstones', closed_at FROM wisp_id_tombstones WHERE id = ?
+) held`
 
 // probeIDOccupancyInTx reports whether a live row holds id in either plane and,
 // when no live row does, whether a tombstone retired it. A live row wins over a
