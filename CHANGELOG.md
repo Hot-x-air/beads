@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Performance
+
+- **Dependent counts and parent filters use the target indexes.** `bd show`'s
+  dependent count and every `--parent` filter read the whole dependency table
+  for each id. They now seek the index of each target column. The answers are
+  the same.
+
 ## [1.4.2] - 2026-12-21
 
 A patch release on [1.4.1] with three fixes to the HTTP transport. Only

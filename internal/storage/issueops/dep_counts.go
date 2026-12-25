@@ -7,6 +7,7 @@ import (
 
 	"github.com/steveyegge/beads/internal/storage/dberrors"
 	"github.com/steveyegge/beads/internal/storage/domain"
+	"github.com/steveyegge/beads/internal/storage/sqlbuild"
 	"github.com/steveyegge/beads/internal/types"
 )
 
@@ -26,14 +27,14 @@ func CountDependencyEdgesInTx(ctx context.Context, tx DBTX, sourceID string, dir
 
 	var total int64
 	if dir == domain.DepDirectionOut || dir == domain.DepDirectionBoth {
-		n, err := countDistinctEdges(ctx, tx, "issue_id = ?", DepTargetExpr, DepTargetExpr+" IS NOT NULL", typeClause, sourceID, typeArgs)
+		n, err := countOutgoingEdges(ctx, tx, typeClause, sourceID, typeArgs)
 		if err != nil {
 			return 0, err
 		}
 		total += n
 	}
 	if dir == domain.DepDirectionIn || dir == domain.DepDirectionBoth {
-		n, err := countDistinctEdges(ctx, tx, DepTargetExpr+" = ?", "issue_id", "", typeClause, sourceID, typeArgs)
+		n, err := countIncomingEdges(ctx, tx, typeClause, sourceID, typeArgs)
 		if err != nil {
 			return 0, err
 		}
@@ -42,26 +43,46 @@ func CountDependencyEdgesInTx(ctx context.Context, tx DBTX, sourceID string, dir
 	return total, nil
 }
 
-// countDistinctEdges counts the durable rows matching anchorExpr, plus the wisp
-// rows matching it whose farCol the durable plane does not already hold for the
-// same anchor. farGuard, when set, keeps NULL far ends out of the NOT IN list,
-// where a single NULL would make every comparison unknown.
-func countDistinctEdges(ctx context.Context, tx DBTX, anchorExpr, farCol, farGuard, typeClause, sourceID string, typeArgs []any) (int64, error) {
-	durable, err := countDepWhere(ctx, tx, "dependencies", anchorExpr, typeClause, []any{sourceID}, typeArgs)
+// countOutgoingEdges counts sourceID's durable rows, plus its wisp rows whose
+// target the durable plane does not already hold. The IS NOT NULL keeps NULL
+// targets out of the NOT IN list, where a single NULL would make every
+// comparison unknown.
+func countOutgoingEdges(ctx context.Context, tx DBTX, typeClause, sourceID string, typeArgs []any) (int64, error) {
+	durable, err := countDepWhere(ctx, tx, "dependencies", "issue_id = ?", typeClause, []any{sourceID}, typeArgs)
 	if err != nil {
 		return 0, err
 	}
-	durableFar := fmt.Sprintf("SELECT %s FROM dependencies WHERE %s", farCol, anchorExpr) //nolint:gosec // fixed fragments
-	if farGuard != "" {
-		durableFar += " AND " + farGuard
-	}
-	wispWhere := fmt.Sprintf("%s AND %s NOT IN (%s)", anchorExpr, farCol, durableFar)
+	wispWhere := fmt.Sprintf("issue_id = ? AND %[1]s NOT IN (SELECT %[1]s FROM dependencies WHERE issue_id = ? AND %[1]s IS NOT NULL)", DepTargetExpr)
 	wisp, err := countDepWhere(ctx, tx, "wisp_dependencies", wispWhere, typeClause, []any{sourceID, sourceID}, typeArgs)
 	if err != nil {
 		if optionalBlockedTable("wisp_dependencies") && dberrors.IsMissingTable(err, "wisp_dependencies") {
 			return durable, nil
 		}
 		return 0, err
+	}
+	return durable + wisp, nil
+}
+
+// countIncomingEdges is the same count for the edges that point at targetID,
+// one per source. It reads them through sqlbuild.DepTargetRowsSQL, because a match on
+// DepTargetExpr scans the whole table for every count.
+func countIncomingEdges(ctx context.Context, tx DBTX, typeClause, targetID string, typeArgs []any) (int64, error) {
+	args := sqlbuild.DepTargetRowsArgs(targetID, typeArgs...)
+	var durable int64
+	if err := tx.QueryRowContext(ctx, fmt.Sprintf("SELECT count(*) FROM (%s) edges", //nolint:gosec // fixed fragments
+		sqlbuild.DepTargetRowsSQL("issue_id", "dependencies", typeClause)), args...).Scan(&durable); err != nil {
+		return 0, fmt.Errorf("count dependents in dependencies: %w", err)
+	}
+	var wisp int64
+	err := tx.QueryRowContext(ctx, fmt.Sprintf("SELECT count(*) FROM (%s) edges WHERE issue_id NOT IN (SELECT issue_id FROM (%s) durable)", //nolint:gosec // fixed fragments
+		sqlbuild.DepTargetRowsSQL("issue_id", "wisp_dependencies", typeClause),
+		sqlbuild.DepTargetRowsSQL("issue_id", "dependencies", "")),
+		append(args, sqlbuild.DepTargetRowsArgs(targetID)...)...).Scan(&wisp)
+	if err != nil {
+		if optionalBlockedTable("wisp_dependencies") && dberrors.IsMissingTable(err, "wisp_dependencies") {
+			return durable, nil
+		}
+		return 0, fmt.Errorf("count dependents in wisp_dependencies: %w", err)
 	}
 	return durable + wisp, nil
 }
