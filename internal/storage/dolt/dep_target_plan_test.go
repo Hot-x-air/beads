@@ -87,7 +87,7 @@ func TestDepTargetReadsMatchCoalesceAndUseTheIndexes(t *testing.T) {
 	for _, tables := range []sqlbuild.FilterTables{sqlbuild.IssuesFilterTables, sqlbuild.WispsFilterTables} {
 		matched := 0
 		for _, target := range targets {
-			rowsSQL := sqlbuild.DepTargetRowsSQL("issue_id", tables.Dependencies, "") + " ORDER BY issue_id"
+			rowsSQL := fmt.Sprintf("SELECT issue_id FROM (%s) edges ORDER BY issue_id", sqlbuild.DepTargetRowsSQL("issue_id", tables.Dependencies, ""))
 			got := ids(rowsSQL, sqlbuild.DepTargetRowsArgs(target)...)
 			want := ids(fmt.Sprintf("SELECT issue_id FROM %s WHERE %s = ? ORDER BY issue_id", tables.Dependencies, sqlbuild.DepTargetExpr), target)
 			if !slices.Equal(got, want) {

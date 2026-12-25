@@ -14,6 +14,9 @@ import (
 // The IS NULL guards keep the two forms equal for a row with two targets, which
 // COALESCE files under the first one only (see reverseBlockersByIDs).
 //
+// Read it from a derived table, `FROM (...) edges`: Dolt plans a top-level
+// UNION ALL without the indexes.
+//
 // where, when set, narrows every branch.
 func DepTargetRowsSQL(cols, table, where string) string {
 	if where != "" {
