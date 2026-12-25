@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which `IssueType` cannot ask for. The HTTP client refuses it, because the
   wire has no such filter.
 
+### Performance
+
+- **Dependent counts and parent filters use the target indexes.** `bd show`'s
+  dependent count and every `--parent` filter read the whole dependency table
+  for each id. They now seek the index of each target column. The answers are
+  the same.
+- **Creating an issue no longer scans the issue tables.** The check that an id
+  is free reads the four tables by primary key again.
+- **`bd ready` checks for stale blocked flags about ten times faster.**
+
 ## [1.4.2] - 2026-12-21
 
 A patch release on [1.4.1] with three fixes to the HTTP transport. Only
