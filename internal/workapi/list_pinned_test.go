@@ -233,3 +233,25 @@ func TestListExcludeStatusAppendsAndValidates(t *testing.T) {
 		t.Errorf("unknown exclude status: err = %v, want ErrValidation starting \"invalid exclude-status \"", err)
 	}
 }
+
+// TestNoTypeSelectsOnlyUntypedRows pins ListRequest.NoType: it becomes the
+// exact empty type rather than no type filter, and it is refused beside a named
+// type and on the ready arm, which would read the empty type as "any type".
+func TestNoTypeSelectsOnlyUntypedRows(t *testing.T) {
+	filter, err := BuildListFilter(issueops.ListRequest{NoType: true, AllFlag: true, IncludeAllTypes: true}, ListConfig{})
+	if err != nil {
+		t.Fatalf("BuildListFilter(NoType): %v", err)
+	}
+	if filter.IssueType == nil || *filter.IssueType != "" {
+		t.Fatalf("IssueType = %v, want a set but empty type", filter.IssueType)
+	}
+
+	for name, req := range map[string]issueops.ListRequest{
+		"with a named type": {NoType: true, IssueType: "task"},
+		"on the ready arm":  {NoType: true, ReadyFlag: true},
+	} {
+		if _, err := BuildListFilter(req, ListConfig{}); !errors.Is(err, issueops.ErrValidation) {
+			t.Errorf("NoType %s: err = %v, want ErrValidation", name, err)
+		}
+	}
+}

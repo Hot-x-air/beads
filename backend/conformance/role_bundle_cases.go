@@ -624,6 +624,7 @@ var roleContractCases = []roleContract{
 		RunReaderReadySortPoliciesOrderTheSameRows,
 		RunReaderListDefaultExclusionsAndTheirOverrides,
 		RunReaderListRejectsATypeOutsideTheWorkspaceVocabulary,
+		RunReaderListNoTypeAnswersNoTypedRow,
 		RunReaderListNaturalNumericIDSortTrimsAfterTheFetch,
 		RunReaderListKeysetPositionResumesTheCreatedDescIDAscOrder,
 		RunReaderListReadyFlagAnswersTheBlockerAwareSet,

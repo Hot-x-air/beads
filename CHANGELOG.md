@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `issueops.ListRequest.NoType` lists the rows whose `issue_type` is empty,
+  which `IssueType` cannot ask for. The HTTP client refuses it, because the
+  wire has no such filter.
+
 ### Performance
 
 - **Dependent counts and parent filters use the target indexes.** `bd show`'s

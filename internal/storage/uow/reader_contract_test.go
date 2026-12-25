@@ -65,6 +65,9 @@ func TestReaderContract(t *testing.T) {
 	t.Run("ListRejectsATypeOutsideTheWorkspaceVocabulary", func(t *testing.T) {
 		conformance.RunReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t, ctx, fixture)
 	})
+	t.Run("ListNoTypeAnswersNoTypedRow", func(t *testing.T) {
+		conformance.RunReaderListNoTypeAnswersNoTypedRow(t, ctx, fixture)
+	})
 	t.Run("ListNaturalNumericIDSortTrimsAfterTheFetch", func(t *testing.T) {
 		conformance.RunReaderListNaturalNumericIDSortTrimsAfterTheFetch(t, ctx, fixture)
 	})

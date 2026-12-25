@@ -381,6 +381,7 @@ func listTable() Table {
 			param("Brief", "brief"),
 			refused("IncludeComments", "E-ListRequest.IncludeComments"),
 			refused("IncludeAllTypes", "E-ListRequest.IncludeAllTypes"),
+			refused("NoType", "E-ListRequest.NoType"),
 			paramTo("Priority", "priority", "Priority"),
 			paramTo("PriorityMin", "priority_min", "PriorityMin"),
 			paramTo("PriorityMax", "priority_max", "PriorityMax"),

@@ -7,6 +7,7 @@ import (
 
 	"github.com/steveyegge/beads/internal/storage/sqlbuild"
 	"github.com/steveyegge/beads/internal/types"
+	"github.com/steveyegge/beads/issueops"
 )
 
 // TestSearchCountsByIDsPlanNeverScansADependencyTable (AC-6, GH#4370) pins the
@@ -140,4 +141,55 @@ func indexedAccessOn(plan, table, col string) bool {
 		}
 	}
 	return false
+}
+
+// TestListNoTypeReadsUntypedLabelledRows runs ListRequest.NoType against a real
+// server on both planes: the listing answers the labelled rows whose issue_type
+// is empty, and no typed row that carries the same label.
+func TestListNoTypeReadsUntypedLabelledRows(t *testing.T) {
+	store, cleanup := setupTestStore(t)
+	defer cleanup()
+	ctx, cancel := testContext(t)
+	defer cancel()
+
+	for _, iss := range []*types.Issue{
+		{ID: "nt-typed", Title: "typed", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Labels: []string{"hot"}},
+		{ID: "nt-untyped", Title: "untyped", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Labels: []string{"hot"}},
+		{ID: "nt-wtyped", Title: "typed wisp", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Ephemeral: true, Labels: []string{"hot"}},
+		{ID: "nt-wuntyped", Title: "untyped wisp", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Ephemeral: true, Labels: []string{"hot"}},
+		{ID: "nt-wcold", Title: "untyped wisp, no label", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Ephemeral: true},
+	} {
+		if err := store.CreateIssue(ctx, iss, "tester"); err != nil {
+			t.Fatalf("CreateIssue %s: %v", iss.ID, err)
+		}
+	}
+	// Creation defaults an empty type, so only SQL can leave one behind.
+	for _, stmt := range []string{
+		"UPDATE issues SET issue_type = '' WHERE id = 'nt-untyped'",
+		"UPDATE wisps SET issue_type = '' WHERE id IN ('nt-wuntyped', 'nt-wcold')",
+	} {
+		if _, err := store.db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+
+	reader, err := store.IssueReader()
+	if err != nil {
+		t.Fatalf("IssueReader: %v", err)
+	}
+	limit := 0
+	page, err := reader.List(ctx, issueops.ListRequest{
+		NoType: true, Labels: []string{"hot"}, AllFlag: true, IncludeAllTypes: true, Limit: &limit,
+	})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	var got []string
+	for _, row := range page.Items {
+		got = append(got, row.ID)
+	}
+	sort.Strings(got)
+	if want := "nt-untyped,nt-wuntyped"; strings.Join(got, ",") != want {
+		t.Fatalf("List(NoType, label hot) = %v, want %s", got, want)
+	}
 }

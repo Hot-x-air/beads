@@ -545,6 +545,48 @@ func RunReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t *testing.T, ctx co
 	}
 }
 
+// RunReaderListNoTypeAnswersNoTypedRow pins ListRequest.NoType from the side
+// a fixture can seed. Creation defaults an empty type, so every seeded row is
+// typed and none may come back: a body that ignores the field answers with all
+// of them. The untyped rows that must come back need raw SQL, which
+// TestListNoTypeReadsUntypedLabelledRows in internal/storage/dolt uses.
+func RunReaderListNoTypeAnswersNoTypedRow(t *testing.T, ctx context.Context, fixture ReaderFixture) {
+	t.Helper()
+	scope := readerLabel(fixture, "notype")
+	durable := readerID(fixture, "notype", "durable")
+	wisp := readerID(fixture, "notype", "wisp")
+	wispIssue := readerIssue(wisp, types.TypeTask, scope)
+	wispIssue.Ephemeral = true
+	seedReaderIssue(t, ctx, fixture, readerIssue(durable, types.TypeTask, scope))
+	seedReaderWisp(t, ctx, fixture, wispIssue)
+
+	request := publicops.ListRequest{Labels: []string{scope}, AllFlag: true, IncludeAllTypes: true, SortBy: "id"}
+	page, err := fixture.Reader.List(ctx, request)
+	if err != nil {
+		t.Fatalf("List without NoType: %v", err)
+	}
+	// The premise: without the field both planes answer, so an empty page below
+	// is the filter's doing.
+	assertReaderPageIDs(t, "List without NoType", page, []string{durable, wisp})
+
+	request.NoType = true
+	page, err = fixture.Reader.List(ctx, request)
+	if err != nil {
+		t.Fatalf("List with NoType: %v", err)
+	}
+	assertReaderPageIDs(t, "List with NoType over typed rows", page, nil)
+
+	for name, clash := range map[string]publicops.ListRequest{
+		"IssueType": {Labels: []string{scope}, NoType: true, IssueType: string(types.TypeTask)},
+		"ReadyFlag": {Labels: []string{scope}, NoType: true, ReadyFlag: true},
+	} {
+		page, err := fixture.Reader.List(ctx, clash)
+		if !errors.Is(err, publicops.ErrValidation) {
+			t.Errorf("List with NoType and %s: got (%d items, %v); want ErrValidation", name, len(page.Items), err)
+		}
+	}
+}
+
 // RunReaderListNaturalNumericIDSortTrimsAfterTheFetch pins the sort the database
 // cannot express (reader.go:239-250). `--sort id` needs natural-numeric
 // comparison — bd-9 before bd-10, which no lexical ORDER BY produces — so the

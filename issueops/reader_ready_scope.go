@@ -91,6 +91,9 @@ var readyScopeFields = []readyScopeField{
 	{"NoLabels", "--no-labels", func(r ListRequest) bool { return r.NoLabels }},
 	{"NoParent", "--no-parent", func(r ListRequest) bool { return r.NoParent }},
 	{"PinnedFlag", "--pinned", func(r ListRequest) bool { return r.PinnedFlag }},
+	// The projection turns "no type" into "any type", so the pair would widen.
+	// No `bd list` flag sets NoType, so the member's own name stands in.
+	{"NoType", "NoType", func(r ListRequest) bool { return r.NoType }},
 	// No `bd list` flag sets ExcludeStatus yet, so its wire name stands in.
 	{"ExcludeStatus", "exclude_status", func(r ListRequest) bool { return len(r.ExcludeStatus) > 0 }},
 

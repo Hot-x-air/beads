@@ -156,7 +156,14 @@ type ListRequest struct {
 	ExcludeStatus []string
 	// IssueType is validated against the workspace vocabulary — unlike
 	// ReadyRequest.IssueType, which matches nothing rather than failing.
-	IssueType   string
+	IssueType string
+	// NoType restricts to rows whose issue_type is empty, which IssueType
+	// cannot ask for because its empty value means "any type". Creation
+	// defaults the type, so such a row is one an older release, a partial
+	// write or raw SQL left behind; a caller that repairs them would otherwise
+	// have to read every typed row to find them. Setting IssueType as well is
+	// ErrValidation, and the ReadyFlag arm refuses it; see that field.
+	NoType      bool
 	Assignee    string
 	TitleSearch string
 	SpecPrefix  string
@@ -458,8 +465,8 @@ type ListRequest struct {
 	// fields rather than answering a wider question than was asked. That is
 	// IDFilter, TitleSearch, SpecPrefix, the four *Contains fields,
 	// ExternalRef, every Created/Updated/Closed/Defer/Due bound, DeferredFlag,
-	// OverdueFlag, EmptyDesc, NoLabels, NoParent, PinnedFlag, ExcludeStatus, PriorityMin,
-	// PriorityMax, and the keyset position. There is no fallback: no
+	// OverdueFlag, EmptyDesc, NoLabels, NoParent, NoType, PinnedFlag, ExcludeStatus,
+	// PriorityMin, PriorityMax, and the keyset position. There is no fallback: no
 	// combination of the two silently widens the answer.
 	//
 	// TWO THINGS THE READY SET DECIDES FOR ITSELF, which no field here
