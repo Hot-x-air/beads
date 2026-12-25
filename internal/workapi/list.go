@@ -209,6 +209,11 @@ func BuildListFilter(in issueops.ListRequest, cfg ListConfig) (types.IssueFilter
 		return types.IssueFilter{}, fmt.Errorf("--parent and --no-parent are mutually exclusive%.0w", issueops.ErrValidation)
 	}
 
+	// No row has both no type and a named one, so the pair is a mistake.
+	if in.IssueType != "" && in.NoType {
+		return types.IssueFilter{}, fmt.Errorf("IssueType and NoType are mutually exclusive%.0w", issueops.ErrValidation)
+	}
+
 	filter := types.IssueFilter{
 		Limit: SQLLimit(in),
 		// The offset is carried for the callers that consume this filter as a
@@ -291,6 +296,11 @@ func BuildListFilter(in issueops.ListRequest, cfg ListConfig) (types.IssueFilter
 			return filter, fmt.Errorf("invalid issue type %q (valid: %s)", in.IssueType, validTypes)
 		}
 		filter.IssueType = &t
+	}
+	if in.NoType {
+		// A set but empty type is the filter's spelling of "issue_type = ''".
+		var untyped types.IssueType
+		filter.IssueType = &untyped
 	}
 
 	if len(in.Labels) > 0 {

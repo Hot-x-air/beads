@@ -127,6 +127,8 @@ func listRequestRows() []Row {
 			noWireList+". listIssues documents `comments` as always absent on its rows; a caller that needs an issue's comments reads getIssue with include_comments, one issue at a time"),
 		listRefusal("Offset", "a non-zero Offset refuses",
 			noWireList+". The portable page is the keyset position, which the pager walks (D8 row 1); the store-backed role refuses a non-zero Offset itself"),
+		listRefusal("NoType", "a listing of the rows with no type refuses",
+			noWireList+". An empty `type` reads as no filter there, so sending it would answer with every typed row as well"),
 	}
 	return append(rows,
 		Row{
