@@ -111,8 +111,12 @@ func OwnReadyAffectingEdgeSQL(tables FilterTables, alias string) string {
 // flagged rows and about 430 ms at 15,000. Folding the same test into the
 // ready WHERE instead put a scan of every ready-affecting edge behind each
 // ready statement and cost the page query 2-4x once any row was flagged.
+//
+// The flagged rows sit in a derived table to keep that plan: over the bare
+// table, dolt 2.7 took 260 ms where this takes 25 ms (435 flagged rows, 24.5k
+// dependencies).
 func StaleBlockedIDsSQL(tables FilterTables) string {
-	return fmt.Sprintf("SELECT t.id FROM %s t WHERE t.is_blocked = 1 AND NOT %s",
+	return fmt.Sprintf("SELECT t.id FROM (SELECT id FROM %s WHERE is_blocked = 1) t WHERE NOT %s",
 		tables.Main, OwnReadyAffectingEdgeSQL(tables, "t"))
 }
 

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the same.
 - **Creating an issue no longer scans the issue tables.** The check that an id
   is free reads the four tables by primary key again.
+- **`bd ready` checks for stale blocked flags about ten times faster.**
 
 ## [1.4.2] - 2026-12-21
 
