@@ -165,6 +165,12 @@ func TestServedReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t *testing.T)
 	conformance.RunReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t, t.Context(), servedReaderFixture(t, "rdr"))
 }
 
+func TestServedReaderListNoTypeAnswersNoTypedRow(t *testing.T) {
+	skipKnownDivergence(t, "E-ListRequest.NoType", readParkBead,
+		"listIssues publishes no parameter for the rows with no type, so the client refuses the field")
+	conformance.RunReaderListNoTypeAnswersNoTypedRow(t, t.Context(), servedReaderFixture(t, "rdr"))
+}
+
 func TestServedReaderListNaturalNumericIDSortTrimsAfterTheFetch(t *testing.T) {
 	conformance.RunReaderListNaturalNumericIDSortTrimsAfterTheFetch(t, t.Context(), servedReaderFixture(t, "rdr"))
 }

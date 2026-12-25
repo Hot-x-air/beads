@@ -80,6 +80,12 @@ func TestReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t *testing.T) {
 	conformance.RunReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t, ctx, fixture)
 }
 
+func TestReaderListNoTypeAnswersNoTypedRow(t *testing.T) {
+	fixture, ctx, cleanup := newDoltReaderFixture(t, "rdr")
+	defer cleanup()
+	conformance.RunReaderListNoTypeAnswersNoTypedRow(t, ctx, fixture)
+}
+
 func TestReaderListNaturalNumericIDSortTrimsAfterTheFetch(t *testing.T) {
 	fixture, ctx, cleanup := newDoltReaderFixture(t, "rdr")
 	defer cleanup()

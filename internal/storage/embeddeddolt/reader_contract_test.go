@@ -79,6 +79,12 @@ func TestEmbeddedReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t *testing.
 	conformance.RunReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t, ctx, newEmbeddedReaderFixture(t, "rdr"))
 }
 
+func TestEmbeddedReaderListNoTypeAnswersNoTypedRow(t *testing.T) {
+	skipUnlessEmbeddedDolt(t)
+	ctx := t.Context()
+	conformance.RunReaderListNoTypeAnswersNoTypedRow(t, ctx, newEmbeddedReaderFixture(t, "rdr"))
+}
+
 func TestEmbeddedReaderListNaturalNumericIDSortTrimsAfterTheFetch(t *testing.T) {
 	skipUnlessEmbeddedDolt(t)
 	ctx := t.Context()
