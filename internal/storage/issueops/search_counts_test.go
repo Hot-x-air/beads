@@ -19,16 +19,16 @@ func TestSearchIssuesWithCountsAppliesLimitToEachSourceQuery(t *testing.T) {
 	// land on each table's id scan.
 	mock.ExpectQuery(`^SELECT issues\.id FROM issues\s+ORDER BY priority ASC, created_at DESC, id ASC\s+LIMIT 3$`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}))
-	// An empty id scan still runs one by-IDs statement (a sentinel id).
-	mock.ExpectQuery(`(?s)FROM issues i\s.*WHERE i\.id IN \(\?\)`).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	// An empty id scan still probes the tables.
+	mock.ExpectQuery(tablesProbeSQL(IssuesFilterTables, true)).
+		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 	mock.ExpectQuery(`SELECT 1 FROM wisps LIMIT 1`).
 		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 	mock.ExpectQuery(`^SELECT wisps\.id FROM wisps\s+ORDER BY priority ASC, created_at DESC, id ASC\s+LIMIT 3$`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}))
-	// An empty id scan still runs one by-IDs statement (a sentinel id).
-	mock.ExpectQuery(`(?s)FROM wisps i\s.*WHERE i\.id IN \(\?\)`).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	// An empty id scan still probes the tables.
+	mock.ExpectQuery(tablesProbeSQL(WispsFilterTables, true)).
+		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 
 	got, err := SearchIssuesWithCountsInTx(context.Background(), tx, "", types.IssueFilter{Limit: 3})
 	if err != nil {
@@ -54,8 +54,8 @@ func TestSearchIssuesWithCountsHonorsSkipWisps(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 	mock.ExpectQuery(`^SELECT issues\.id FROM issues\s+ORDER BY priority ASC, created_at DESC, id ASC\s+LIMIT 201$`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}))
-	mock.ExpectQuery(`(?s)FROM issues i\s.*WHERE i\.id IN \(\?\)`).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	mock.ExpectQuery(tablesProbeSQL(IssuesFilterTables, true)).
+		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 
 	got, err := SearchIssuesWithCountsInTx(context.Background(), tx, "", types.IssueFilter{SkipWisps: true})
 	if err != nil {
@@ -81,16 +81,16 @@ func TestSearchIssuesWithCountsPushesSortIntoSQL(t *testing.T) {
 	// The page's order lands on the id scan that cuts it (ids-first, #7635).
 	mock.ExpectQuery(`^SELECT issues\.id FROM issues\s+ORDER BY created_at DESC, id ASC\s+LIMIT 2$`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}))
-	// An empty id scan still runs one by-IDs statement (a sentinel id).
-	mock.ExpectQuery(`(?s)FROM issues i\s.*WHERE i\.id IN \(\?\)`).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	// An empty id scan still probes the tables.
+	mock.ExpectQuery(tablesProbeSQL(IssuesFilterTables, true)).
+		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 	mock.ExpectQuery(`SELECT 1 FROM wisps LIMIT 1`).
 		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 	mock.ExpectQuery(`^SELECT wisps\.id FROM wisps\s+ORDER BY created_at DESC, id ASC\s+LIMIT 2$`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}))
-	// An empty id scan still runs one by-IDs statement (a sentinel id).
-	mock.ExpectQuery(`(?s)FROM wisps i\s.*WHERE i\.id IN \(\?\)`).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	// An empty id scan still probes the tables.
+	mock.ExpectQuery(tablesProbeSQL(WispsFilterTables, true)).
+		WillReturnRows(sqlmock.NewRows([]string{"1"}).AddRow(1))
 
 	filter := types.IssueFilter{SortBy: "created", Limit: 2}
 	if _, err := SearchIssuesWithCountsInTx(context.Background(), tx, "", filter); err != nil {
