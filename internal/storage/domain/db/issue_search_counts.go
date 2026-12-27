@@ -145,6 +145,18 @@ func (r *issueSQLRepositoryImpl) fetchCountsByIDs(ctx context.Context, ids []str
 	return out, nil
 }
 
+// probeCountsTables runs CountsTablesProbeSQL and discards its answer.
+func (r *issueSQLRepositoryImpl) probeCountsTables(ctx context.Context, tables filterTables, includeWispReverseDeps bool, hyd sqlbuild.CountsHydration) error {
+	rows, err := r.runner.QueryContext(ctx, sqlbuild.CountsTablesProbeSQL(tables, includeWispReverseDeps, hyd))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+	}
+	return rows.Err()
+}
+
 // searchTableWithCounts answers a counted search that reads ONE plane: the
 // SkipWisps, Ephemeral-only and empty/missing-wisps routes.
 //
@@ -173,11 +185,8 @@ func (r *issueSQLRepositoryImpl) fetchCountsByIDs(ctx context.Context, ids []str
 // (countsWindowGoesIDsFirst).
 //
 // AN EMPTY WINDOW STILL RESOLVES EVERY TABLE THE PREDICATE FORM READ, as
-// issueops.hydrateIDsFirstPageInTx does: the id scan reads only the main table
-// (and its labels), so on its own an empty window would answer a missing
-// leases or wisp_comments table (#5942) with an empty success. One by-IDs
-// statement over a sentinel id reaches the tables the predicate form joined,
-// so their errors still propagate; whatever it returns is discarded.
+// issueops.hydrateIDsFirstPageInTx does, by one statement over those tables
+// (sqlbuild.CountsTablesProbeSQL).
 func (r *issueSQLRepositoryImpl) searchTableWithCounts(ctx context.Context, query string, filter types.IssueFilter, tables filterTables, includeWispReverseDeps bool) (domain.SearchCountsPage, error) {
 	if !countsWindowGoesIDsFirst(filter, searchWindowForFilter(filter)) {
 		out, err := r.runFilterSearchQuery(ctx, query, filter, tables, includeWispReverseDeps)
@@ -207,16 +216,17 @@ func (r *issueSQLRepositoryImpl) searchTableWithCounts(ctx context.Context, quer
 	if err != nil {
 		return domain.SearchCountsPage{}, err
 	}
-	hydrate := ids
 	if len(ids) == 0 {
-		hydrate = []string{""}
+		// The tables the hydration would have read are still resolved, so a
+		// missing one still fails the read.
+		if err := r.probeCountsTables(ctx, tables, includeWispReverseDeps, hydrationFor(filter)); err != nil {
+			return domain.SearchCountsPage{}, fmt.Errorf("search %s with counts (probe): %w", tables.Main, err)
+		}
+		return domain.SearchCountsPage{}, nil
 	}
-	byID, err := r.fetchCountsByIDs(ctx, hydrate, tables, includeWispReverseDeps, hydrationFor(filter))
+	byID, err := r.fetchCountsByIDs(ctx, ids, tables, includeWispReverseDeps, hydrationFor(filter))
 	if err != nil {
 		return domain.SearchCountsPage{}, fmt.Errorf("search %s with counts (hydrate): %w", tables.Main, err)
-	}
-	if len(ids) == 0 {
-		return domain.SearchCountsPage{}, nil
 	}
 	return domain.SearchCountsPage{Items: orderByIDs(ids, byID), HasMore: hasMore}, nil
 }

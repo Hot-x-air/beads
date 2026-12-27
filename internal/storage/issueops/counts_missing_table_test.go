@@ -238,7 +238,7 @@ var countsEntryPoints = []countsEntryPoint{
 		prime: func(mock sqlmock.Sqlmock, wispErr error) {
 			mock.ExpectQuery(`SELECT 1 FROM wisp_dependencies LIMIT 1`).WillReturnRows(probeRow())
 			mock.ExpectQuery(`^SELECT issues\.id FROM issues`).WillReturnRows(idRows())
-			mock.ExpectQuery(`(?s)FROM issues i\s.*WHERE i\.id IN \(\?\)`).WillReturnRows(emptyCountsRows())
+			mock.ExpectQuery(`^SELECT EXISTS \(SELECT 1 FROM leases\), EXISTS \(SELECT 1 FROM dependencies\)`).WillReturnRows(emptyCountsRows())
 			mock.ExpectQuery(`SELECT 1 FROM wisps LIMIT 1`).WillReturnRows(probeRow())
 			mock.ExpectQuery(`^SELECT wisps\.id FROM wisps`).WillReturnRows(idRows("bw-1"))
 			mock.ExpectQuery(`(?s)FROM wisps i\s.*WHERE i\.id IN \(\?\)`).WillReturnError(wispErr)
@@ -249,10 +249,9 @@ var countsEntryPoints = []countsEntryPoint{
 		},
 		wantTolerated: "rows=0",
 	},
-	// An id scan that finds nothing still runs one by-IDs statement (over a
-	// sentinel id, rows discarded), so a page that matches nothing over a
-	// broken plane fails the way the predicate form did instead of answering
-	// an empty success.
+	// An id scan that finds nothing still probes the plane's tables, so a page
+	// that matches nothing over a broken plane fails the way the predicate
+	// form did instead of answering an empty success.
 	{
 		name:    "SearchIssuesWithCountsInTx/ephemeral/bounded-empty-scan",
 		missing: countsMegaQueryTables,
@@ -260,9 +259,9 @@ var countsEntryPoints = []countsEntryPoint{
 			mock.ExpectQuery(`SELECT 1 FROM wisp_dependencies LIMIT 1`).WillReturnRows(probeRow())
 			mock.ExpectQuery(`SELECT 1 FROM wisps LIMIT 1`).WillReturnRows(probeRow())
 			mock.ExpectQuery(`^SELECT wisps\.id FROM wisps`).WillReturnRows(idRows())
-			mock.ExpectQuery(`(?s)FROM wisps i\s.*WHERE i\.id IN \(\?\)`).WillReturnError(wispErr)
+			mock.ExpectQuery(`^SELECT EXISTS \(SELECT 1 FROM leases\), EXISTS \(SELECT 1 FROM wisp_dependencies\)`).WillReturnError(wispErr)
 			mock.ExpectQuery(`^SELECT issues\.id FROM issues`).WillReturnRows(idRows())
-			mock.ExpectQuery(`(?s)FROM issues i\s.*WHERE i\.id IN \(\?\)`).WillReturnRows(emptyCountsRows())
+			mock.ExpectQuery(`^SELECT EXISTS \(SELECT 1 FROM leases\), EXISTS \(SELECT 1 FROM dependencies\)`).WillReturnRows(emptyCountsRows())
 		},
 		run: func(ctx context.Context, tx *sql.Tx) (string, error) {
 			out, err := SearchIssuesWithCountsInTx(ctx, tx, "", types.IssueFilter{Ephemeral: boolPtr(true), Limit: 5})
@@ -276,10 +275,10 @@ var countsEntryPoints = []countsEntryPoint{
 		prime: func(mock sqlmock.Sqlmock, wispErr error) {
 			mock.ExpectQuery(`SELECT 1 FROM wisp_dependencies LIMIT 1`).WillReturnRows(probeRow())
 			mock.ExpectQuery(`^SELECT issues\.id FROM issues`).WillReturnRows(idRows())
-			mock.ExpectQuery(`(?s)FROM issues i\s.*WHERE i\.id IN \(\?\)`).WillReturnRows(emptyCountsRows())
+			mock.ExpectQuery(`^SELECT EXISTS \(SELECT 1 FROM leases\), EXISTS \(SELECT 1 FROM dependencies\)`).WillReturnRows(emptyCountsRows())
 			mock.ExpectQuery(`SELECT 1 FROM wisps LIMIT 1`).WillReturnRows(probeRow())
 			mock.ExpectQuery(`^SELECT wisps\.id FROM wisps`).WillReturnRows(idRows())
-			mock.ExpectQuery(`(?s)FROM wisps i\s.*WHERE i\.id IN \(\?\)`).WillReturnError(wispErr)
+			mock.ExpectQuery(`^SELECT EXISTS \(SELECT 1 FROM leases\), EXISTS \(SELECT 1 FROM wisp_dependencies\)`).WillReturnError(wispErr)
 		},
 		run: func(ctx context.Context, tx *sql.Tx) (string, error) {
 			out, err := SearchIssuesWithCountsInTx(ctx, tx, "", types.IssueFilter{Limit: 5})

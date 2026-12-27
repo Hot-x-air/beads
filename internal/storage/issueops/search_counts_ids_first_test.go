@@ -40,6 +40,11 @@ func byIDsSQL(main string, n int) string {
 
 // byIDsArgs is the arg list the by-IDs form binds for ids: one copy per
 // injection point (see sqlbuild.SearchCountsSQL).
+// tablesProbeSQL matches, exactly, the statement an empty page runs.
+func tablesProbeSQL(tables FilterTables, wispDeps bool) string {
+	return "^" + regexp.QuoteMeta(sqlbuild.CountsTablesProbeSQL(tables, wispDeps, sqlbuild.CountsHydration{})) + "$"
+}
+
 func byIDsArgs(tables FilterTables, ids []string, wispDeps bool) []driver.Value {
 	_, args := sqlbuild.SearchCountsSQL(tables, ids, "", "", "", wispDeps, sqlbuild.CountsHydration{})
 	out := make([]driver.Value, len(args))
@@ -236,17 +241,15 @@ func TestHydrateCountsByIDsBatches(t *testing.T) {
 }
 
 // TestSearchIssuesWithCountsEmptyIDScanStillResolvesTables pins that a page
-// the id scan finds empty still runs one by-IDs statement, over a sentinel
-// id, so every table the predicate form read is still resolved — a missing
-// leases or wisp_comments table fails the read as it always did (see
-// counts_missing_table_test.go) — and that whatever the statement returns is
-// discarded.
+// the id scan finds empty runs one probe over the tables, not the counts
+// statement, so every table the predicate form read is still resolved — a
+// missing leases or wisp_comments table fails the read as it always did (see
+// counts_missing_table_test.go).
 func TestSearchIssuesWithCountsEmptyIDScanStillResolvesTables(t *testing.T) {
 	_, mock, tx := beginMockTx(t)
 	mock.ExpectQuery(`SELECT 1 FROM wisp_dependencies LIMIT 1`).WillReturnRows(probeRow())
 	mock.ExpectQuery(idScanSQL("issues", "labels", 3)).WithArgs("hot").WillReturnRows(idRows())
-	mock.ExpectQuery(byIDsSQL("issues", 1)).WithArgs(byIDsArgs(IssuesFilterTables, []string{""}, true)...).
-		WillReturnRows(countsRows([]string{""}, map[string]int{"": 1}, map[string]time.Time{}))
+	mock.ExpectQuery(tablesProbeSQL(IssuesFilterTables, true)).WillReturnRows(probeRow())
 
 	filter := types.IssueFilter{Labels: []string{"hot"}, SortBy: "created", Limit: 3, SkipWisps: true}
 	out, err := SearchIssuesWithCountsInTx(context.Background(), tx, "", filter)
@@ -307,14 +310,13 @@ func TestSearchIssuesWithCountsUnboundedProbeGoesIDsFirst(t *testing.T) {
 }
 
 // TestSearchIssuesWithCountsUnboundedEmptyProbeStillResolvesTables pins that
-// an unbounded probe that finds nothing still runs the sentinel by-IDs
-// statement, as an empty bounded page does.
+// an unbounded probe that finds nothing still runs the tables probe, as an
+// empty bounded page does.
 func TestSearchIssuesWithCountsUnboundedEmptyProbeStillResolvesTables(t *testing.T) {
 	_, mock, tx := beginMockTx(t)
 	mock.ExpectQuery(`SELECT 1 FROM wisp_dependencies LIMIT 1`).WillReturnRows(probeRow())
 	mock.ExpectQuery(idScanSQL("issues", "labels", countsIDsFirstMaxBound+1)).WithArgs("hot").WillReturnRows(idRows())
-	mock.ExpectQuery(byIDsSQL("issues", 1)).WithArgs(byIDsArgs(IssuesFilterTables, []string{""}, true)...).
-		WillReturnRows(countsRows([]string{""}, map[string]int{"": 1}, map[string]time.Time{}))
+	mock.ExpectQuery(tablesProbeSQL(IssuesFilterTables, true)).WillReturnRows(probeRow())
 
 	filter := types.IssueFilter{Labels: []string{"hot"}, SortBy: "created", SkipWisps: true}
 	out, err := SearchIssuesWithCountsInTx(context.Background(), tx, "", filter)

@@ -233,13 +233,14 @@ func TestSearchCountsSinglePlaneSelectsTheWindowBeforeHydrating(t *testing.T) {
 	}
 
 	t.Run("empty window still resolves every table", func(t *testing.T) {
-		// The id scan reads only the main table; one by-IDs statement over a
-		// sentinel id reaches every table the predicate form joined, so a
-		// missing one still fails the read (#5942). Its rows are discarded.
+		// The id scan reads only the main table; one probe reaches every table
+		// the predicate form joined, so a missing one still fails the read
+		// (#5942).
 		mock, repo := newMockRepo(t)
 		expectPresent(mock, "wisp_dependencies")
 		mock.ExpectQuery(`(?s)^SELECT issues\.id FROM issues .*LIMIT 4\s*$`).WillReturnRows(countsIDRows())
-		expectCountsByIDsAnswering(mock, issuesFilterTables, []string{""}, true, countsLiteRows(nil))
+		probe := sqlbuild.CountsTablesProbeSQL(issuesFilterTables, true, sqlbuild.CountsHydration{Lite: true})
+		mock.ExpectQuery("^" + regexp.QuoteMeta(probe) + "$").WillReturnRows(countsIDRows())
 
 		got, err := repo.searchAcrossIssuesAndWispsWithCounts(t.Context(), "", types.IssueFilter{SkipWisps: true, Lite: true, Limit: 3})
 		if err != nil {

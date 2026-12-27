@@ -297,6 +297,34 @@ func SearchCountsSQL(tables FilterTables, ids []string, whereSQL, orderBySQL, li
 	return sqlText, args
 }
 
+// CountsTablesProbeSQL renders the statement an empty ids-first page runs in
+// place of its hydration. The id scan reads only the main table (and its
+// labels), so on its own an empty page would answer a missing leases or
+// wisp_comments table — neither of them optional (#5942) — with an empty
+// success. One EXISTS per table SearchCountsSQL would have joined under the
+// same hydration resolves each of them, so their errors still propagate,
+// without planning the counts statement for no rows: on a live server that
+// cost 3 to 6 times this probe, on every page that matched nothing.
+func CountsTablesProbeSQL(tables FilterTables, includeWispReverseDeps bool, hyd CountsHydration) string {
+	names := []string{"leases", tables.Dependencies}
+	if !hyd.SkipLabels {
+		names = append(names, tables.Labels)
+	}
+	if !hyd.SkipCounts {
+		names = append(names, tables.Comments)
+		if includeWispReverseDeps && tables.Dependencies != "wisp_dependencies" {
+			names = append(names, "wisp_dependencies")
+		}
+		if tables.Dependencies != "dependencies" {
+			names = append(names, "dependencies")
+		}
+	}
+	for i, name := range names {
+		names[i] = "EXISTS (SELECT 1 FROM " + name + ")"
+	}
+	return "SELECT " + strings.Join(names, ", ")
+}
+
 // reverseBlockerTargets are DepTargetExpr's operands, in its COALESCE order.
 var reverseBlockerTargets = []string{"depends_on_issue_id", "depends_on_wisp_id", "depends_on_external"}
 

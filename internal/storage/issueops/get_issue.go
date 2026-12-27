@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/steveyegge/beads/internal/storage"
 	"github.com/steveyegge/beads/internal/storage/dberrors"
@@ -14,25 +15,25 @@ import (
 
 // GetIssueInTx retrieves a single issue by ID within an existing transaction,
 // including its labels. Automatically routes to the wisps/wisp_labels tables
-// if the ID is an active wisp. Returns storage.ErrNotFound (wrapped) if the
+// if the ID is a wisp's; the other table is asked on a miss. Returns storage.ErrNotFound (wrapped) if the
 // issue does not exist in either table.
 func GetIssueInTx(ctx context.Context, tx DBTX, id string) (*types.Issue, error) {
-	issue, err := getIssueFromTableInTx(ctx, tx, "issues", "labels", id)
-	if err == nil {
-		return issue, nil
+	tables := [2][2]string{{"issues", "labels"}, {"wisps", "wisp_labels"}}
+	// A wisp id is asked in wisps first: asking issues first was one full-row
+	// read that found nothing on every read of a wisp.
+	if strings.Contains(id, "-wisp-") {
+		tables[0], tables[1] = tables[1], tables[0]
 	}
-	if !errors.Is(err, storage.ErrNotFound) {
-		return nil, err
+	for _, t := range tables {
+		issue, err := getIssueFromTableInTx(ctx, tx, t[0], t[1], id)
+		if err == nil {
+			return issue, nil
+		}
+		if !errors.Is(err, storage.ErrNotFound) {
+			return nil, err
+		}
 	}
-
-	issue, err = getIssueFromTableInTx(ctx, tx, "wisps", "wisp_labels", id)
-	if err == nil {
-		return issue, nil
-	}
-	if errors.Is(err, storage.ErrNotFound) {
-		return nil, fmt.Errorf("%w: issue %s", storage.ErrNotFound, id)
-	}
-	return nil, err
+	return nil, fmt.Errorf("%w: issue %s", storage.ErrNotFound, id)
 }
 
 // missingOptionalIssueTable reports whether err is the absence of the optional

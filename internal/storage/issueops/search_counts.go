@@ -219,18 +219,29 @@ func labelJoinsMatchPredicate(filter types.IssueFilter) bool {
 
 // hydrateIDsFirstPageInTx hydrates an id scan's page through the by-IDs form.
 //
-// AN EMPTY PAGE STILL RESOLVES EVERY TABLE THE PREDICATE FORM READ. The id
-// scan reads only the main table (and its labels), so on its own an empty
-// page would answer a missing leases or wisp_comments table — neither of them
-// optional (#5942) — with an empty success. One by-IDs statement over a
-// sentinel id reaches the same tables the predicate form joined, so their
-// errors still propagate; whatever it returns is discarded.
+// AN EMPTY PAGE STILL RESOLVES EVERY TABLE THE PREDICATE FORM READ, by one
+// statement over those tables (sqlbuild.CountsTablesProbeSQL), so a missing
+// one still fails the read.
 func hydrateIDsFirstPageInTx(ctx context.Context, tx DBTX, tables FilterTables, ids []string, includeWispReverseDeps bool, hyd sqlbuild.CountsHydration) ([]*types.IssueWithCounts, error) {
 	if len(ids) == 0 {
-		_, err := hydrateCountsByIDsInTx(ctx, tx, tables, []string{""}, includeWispReverseDeps, hyd)
-		return nil, err
+		return nil, probeCountsTablesInTx(ctx, tx, tables, includeWispReverseDeps, hyd)
 	}
 	return hydrateCountsByIDsInTx(ctx, tx, tables, ids, includeWispReverseDeps, hyd)
+}
+
+// probeCountsTablesInTx runs CountsTablesProbeSQL and discards its answer.
+func probeCountsTablesInTx(ctx context.Context, tx DBTX, tables FilterTables, includeWispReverseDeps bool, hyd sqlbuild.CountsHydration) error {
+	rows, err := tx.QueryContext(ctx, sqlbuild.CountsTablesProbeSQL(tables, includeWispReverseDeps, hyd))
+	if err != nil {
+		return fmt.Errorf("search count %s: %w", tables.Main, err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("search count %s: rows: %w", tables.Main, err)
+	}
+	return nil
 }
 
 // hydrateCountsByIDsInTx hydrates the counts rows for ids through the by-IDs

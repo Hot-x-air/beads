@@ -25,6 +25,7 @@ go_library(
 go_test(
     name = "sqlbuild_test",
     srcs = [
+        "counts_probe_test.go",
         "descendants_test.go",
         "filter_test.go",
         "imports_boundary_test.go",

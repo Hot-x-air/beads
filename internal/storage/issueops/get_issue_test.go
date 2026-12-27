@@ -134,3 +134,19 @@ func TestUpdateIssueInTxMissingLeasesTableIsAnError(t *testing.T) {
 		t.Fatalf("error does not name the missing table: %v", err)
 	}
 }
+
+// TestGetIssueInTxAsksWispsFirstForAWispID pins that reading a wisp costs no
+// read of issues that finds nothing.
+func TestGetIssueInTxAsksWispsFirstForAWispID(t *testing.T) {
+	_, mock, tx := beginMockTx(t)
+	mock.ExpectQuery(`(?s)FROM wisps .*WHERE id = \?`).WithArgs("bd-wisp-1").WillReturnError(sql.ErrNoRows)
+	mock.ExpectQuery(`(?s)FROM issues .*WHERE id = \?`).WithArgs("bd-wisp-1").WillReturnError(sql.ErrNoRows)
+
+	_, err := GetIssueInTx(context.Background(), tx, "bd-wisp-1")
+	if !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("GetIssueInTx = %v, want ErrNotFound", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet sql expectations: %v", err)
+	}
+}
