@@ -14,9 +14,9 @@ import (
 )
 
 // GetIssueInTx retrieves a single issue by ID within an existing transaction,
-// including its labels. Automatically routes to the wisps/wisp_labels tables
-// if the ID is a wisp's; the other table is asked on a miss. Returns storage.ErrNotFound (wrapped) if the
-// issue does not exist in either table.
+// including its labels. It reads the table the ID points to first (wisps for a
+// wisp id, else issues) and the other one on a miss. Returns
+// storage.ErrNotFound (wrapped) if the issue does not exist in either table.
 func GetIssueInTx(ctx context.Context, tx DBTX, id string) (*types.Issue, error) {
 	tables := [2][2]string{{"issues", "labels"}, {"wisps", "wisp_labels"}}
 	// A wisp id is asked in wisps first: asking issues first was one full-row
